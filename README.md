@@ -5,6 +5,7 @@ One dataset (`data/sales_data_dictionary.csv`, 36 rows) stored in two different 
 ## Run it
 
 ```bash
+python -m venv venv                  # Create virtual environment
 source venv/bin/activate            # Activate venv (Ubuntu)
 pip install -r requirements.txt     # only Flask is required
 python app.py                       # open http://127.0.0.1:5000
