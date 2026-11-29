@@ -1,0 +1,290 @@
+{
+ "Transaction_ID": {
+  "_id": "Transaction_ID",
+  "description": "Unique identifier for an individual transaction record",
+  "data_type": "Text",
+  "example_value": "T20001234",
+  "business_meaning": "Transaction-level key",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025742+00:00"
+  }
+ },
+ "Customer_ID": {
+  "_id": "Customer_ID",
+  "description": "Identifier for the customer",
+  "data_type": "Text",
+  "example_value": "C01234",
+  "business_meaning": "Supports repeat-customer analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025776+00:00"
+  }
+ },
+ "Customer_Name": {
+  "_id": "Customer_Name",
+  "description": "Customer name from CRM",
+  "data_type": "Text",
+  "example_value": "Emma Carter",
+  "business_meaning": "Customer display/identification",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025782+00:00"
+  }
+ },
+ "Customer_Gender": {
+  "_id": "Customer_Gender",
+  "description": "Customer-reported gender",
+  "data_type": "Text",
+  "example_value": "Female",
+  "business_meaning": "Demographic segmentation",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025795+00:00"
+  }
+ },
+ "Customer_Segment": {
+  "_id": "Customer_Segment",
+  "description": "Commercial/lifecycle customer segment",
+  "data_type": "Text",
+  "example_value": "Returning Customer",
+  "business_meaning": "Customer behavior and value analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025801+00:00"
+  }
+ },
+ "Order_Time": {
+  "_id": "Order_Time",
+  "description": "Time transaction was placed",
+  "data_type": "Time",
+  "example_value": "14:37:21",
+  "business_meaning": "Hourly and anomaly analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025812+00:00"
+  }
+ },
+ "Sales_Channel": {
+  "_id": "Sales_Channel",
+  "description": "Order channel",
+  "data_type": "Text",
+  "example_value": "Online",
+  "business_meaning": "Channel performance",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025817+00:00"
+  }
+ },
+ "Store_Name": {
+  "_id": "Store_Name",
+  "description": "Store/location name",
+  "data_type": "Text",
+  "example_value": "New York Central",
+  "business_meaning": "Store reporting",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025829+00:00"
+  }
+ },
+ "Country": {
+  "_id": "Country",
+  "description": "Country of sale",
+  "data_type": "Text",
+  "example_value": "Finalnf",
+  "business_meaning": "Geographic analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 2,
+   "updated_at": "2026-11-29T14:03:07.280614+00:00"
+  }
+ },
+ "City": {
+  "_id": "City",
+  "description": "City of light",
+  "data_type": "Text",
+  "example_value": "Medina",
+  "business_meaning": "Geographic analysis",
+  "meta": {
+   "placement": "both",
+   "version": 2,
+   "updated_at": "2026-11-15T20:59:55.792043+00:00"
+  }
+ },
+ "Product_ID": {
+  "_id": "Product_ID",
+  "description": "Product identifier",
+  "data_type": "Text",
+  "example_value": "P001",
+  "business_meaning": "Product key",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025851+00:00"
+  }
+ },
+ "Product_Category": {
+  "_id": "Product_Category",
+  "description": "High-level product category",
+  "data_type": "Text",
+  "example_value": "Electronics",
+  "business_meaning": "Category analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025862+00:00"
+  }
+ },
+ "Product_Subcategory": {
+  "_id": "Product_Subcategory",
+  "description": "Detailed product group",
+  "data_type": "Text",
+  "example_value": "Laptops",
+  "business_meaning": "Subcategory analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025873+00:00"
+  }
+ },
+ "Unit_Price": {
+  "_id": "Unit_Price",
+  "description": "Price per unit before discount",
+  "data_type": "Decimal",
+  "example_value": "899.00",
+  "business_meaning": "Pricing analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025885+00:00"
+  }
+ },
+ "Discount_Percentage": {
+  "_id": "Discount_Percentage",
+  "description": "Discount applied",
+  "data_type": "Decimal",
+  "example_value": "10",
+  "business_meaning": "Promotion and margin analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025891+00:00"
+  }
+ },
+ "Cost_Amount": {
+  "_id": "Cost_Amount",
+  "description": "Recorded transaction cost",
+  "data_type": "Decimal",
+  "example_value": "500.000",
+  "business_meaning": "Cost pay",
+  "meta": {
+   "placement": "both",
+   "version": 2,
+   "updated_at": "2026-11-29T14:02:19.984934+00:00"
+  }
+ },
+ "Profit": {
+  "_id": "Profit",
+  "description": "Recorded transaction profit",
+  "data_type": "Decimal",
+  "example_value": "218.20",
+  "business_meaning": "Profitability analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025908+00:00"
+  }
+ },
+ "Order_Status": {
+  "_id": "Order_Status",
+  "description": "Operational order status",
+  "data_type": "Text",
+  "example_value": "Completed",
+  "business_meaning": "Fulfillment analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025920+00:00"
+  }
+ },
+ "Shipping_Method": {
+  "_id": "Shipping_Method",
+  "description": "Fulfillment/shipping method",
+  "data_type": "Text",
+  "example_value": "Standard",
+  "business_meaning": "Delivery analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025925+00:00"
+  }
+ },
+ "Return_Flag": {
+  "_id": "Return_Flag",
+  "description": "Whether transaction was returned",
+  "data_type": "Text",
+  "example_value": "No",
+  "business_meaning": "Return-rate analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025937+00:00"
+  }
+ },
+ "Return_Reason": {
+  "_id": "Return_Reason",
+  "description": "Return reason if applicable",
+  "data_type": "Text",
+  "example_value": "Damaged",
+  "business_meaning": "Return root-cause analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025942+00:00"
+  }
+ },
+ "Promotion_Code": {
+  "_id": "Promotion_Code",
+  "description": "Promotion/campaign code",
+  "data_type": "Text",
+  "example_value": "BLACKFRIDAY25",
+  "business_meaning": "Campaign analysis",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025953+00:00"
+  }
+ },
+ "Customer_Rating": {
+  "_id": "Customer_Rating",
+  "description": "Customer rating, generally 1–5",
+  "data_type": "Decimal",
+  "example_value": "5",
+  "business_meaning": "Satisfaction analysis",
+  "meta": {
+   "placement": "nosql",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025959+00:00"
+  }
+ },
+ "Order_Year": {
+  "_id": "Order_Year",
+  "description": "Year derived from Order_Date",
+  "data_type": "Integer",
+  "example_value": "2024",
+  "business_meaning": "Convenience field; can be recalculated",
+  "meta": {
+   "placement": "both",
+   "version": 1,
+   "updated_at": "2026-11-15T20:56:47.025970+00:00"
+  }
+ }
+}

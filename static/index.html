@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales data dictionary · SQL + NoSQL</title>
+<style>
+  :root {
+    --ink: #1d2733;
+    --muted: #5b6776;
+    --paper: #f4f6f8;
+    --panel: #ffffff;
+    --rule: #d3d9e0;
+    --sql: #3647b5;
+    --nosql: #0e7c6b;
+    --warn: #a8620a;
+    --warn-bg: #fdf3e3;
+    --danger: #b3261e;
+    --ok: #1d7a3f;
+    --radius: 6px;
+    --sans: "Avenir Next", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 var(--sans); }
+  h1, h2, h3 { margin: 0; line-height: 1.2; }
+  h1 { font-size: 1.6rem; font-weight: 650; letter-spacing: -0.01em; }
+  h2 { font-size: 1.05rem; font-weight: 650; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--sql); outline-offset: 2px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+
+  header.top { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; align-items: flex-end; }
+  header.top p { margin: 6px 0 0; color: var(--muted); max-width: 52ch; }
+  .mode { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .mode small { color: var(--muted); max-width: 40ch; text-align: right; }
+
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+  .seg button { border: 0; background: transparent; padding: 7px 14px; cursor: pointer; }
+  .seg button + button { border-left: 1px solid var(--rule); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+
+  /* where the records live: the one memorable element */
+  .placement { margin: 22px 0 14px; }
+  .bar { display: flex; height: 44px; border-radius: var(--radius); overflow: hidden; color: #fff; font-weight: 600; }
+  .bar > div { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; white-space: nowrap; transition: flex-grow .35s; }
+  .bar .s { background: var(--sql); }
+  .bar .n { background: var(--nosql); }
+  .bar .b { background: linear-gradient(90deg, var(--sql) 50%, var(--nosql) 50%); }
+  .bar b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+  .nodes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+  .node { background: var(--panel); border: 1px solid var(--rule); border-left-width: 5px; border-radius: var(--radius); padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .node.sql { border-left-color: var(--sql); }
+  .node.nosql { border-left-color: var(--nosql); }
+  .node.off { background: #f0e8e7; }
+  .node .name { font-weight: 650; }
+  .node .meta { color: var(--muted); font-size: .88rem; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+  .off .dot { background: var(--danger); }
+
+  .btn { border: 1px solid var(--rule); background: var(--panel); border-radius: var(--radius); padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.danger { color: var(--danger); }
+  .btn.small { padding: 4px 9px; font-size: .88rem; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+  .card > .head { padding: 14px 16px; border-bottom: 1px solid var(--rule); }
+
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  .controls input[type=search] { flex: 1 1 220px; min-width: 0; }
+  input[type=search], input[type=text], select, textarea { border: 1px solid var(--rule); border-radius: var(--radius); padding: 8px 10px; background: #fff; width: 100%; }
+  .controls select { width: auto; }
+  .summary { padding: 10px 16px; color: var(--muted); font-size: .9rem; border-bottom: 1px solid var(--rule); }
+  .banner { margin: 10px 16px 0; padding: 9px 12px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); border: 1px solid #ecd2a6; }
+
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  th { text-align: left; font-weight: 600; color: var(--muted); font-size: .86rem; padding: 9px 16px; border-bottom: 1px solid var(--rule); }
+  td { padding: 11px 16px; border-bottom: 1px solid #e8ecf0; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.key { width: 190px; }
+  .k { font-family: var(--mono); font-size: .9rem; font-weight: 600; word-break: break-word; }
+  .type { color: var(--muted); font-size: .85rem; }
+  .desc small { display: block; color: var(--muted); margin-top: 2px; }
+  td.ex { font-family: var(--mono); font-size: .86rem; width: 140px; word-break: break-word; }
+  td.where { width: 150px; }
+  td.act { width: 120px; white-space: nowrap; text-align: right; }
+  mark { background: #fff0a8; color: inherit; border-radius: 2px; }
+
+  .pair { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .8rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+  .chip.sql { background: var(--sql); }
+  .chip.nosql { background: var(--nosql); }
+  .diff { display: inline-block; margin-top: 4px; font-size: .8rem; color: var(--warn); font-weight: 600; }
+  .empty { padding: 32px 16px; text-align: center; color: var(--muted); }
+
+  .side { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .side .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .state { padding: 9px 12px; border-radius: var(--radius); background: var(--paper); font-size: .92rem; }
+  .state.pend { background: var(--warn-bg); color: var(--warn); }
+  .report { font-size: .9rem; padding: 9px 12px; border: 1px dashed var(--rule); border-radius: var(--radius); }
+  .report ul { margin: 6px 0 0; padding-left: 18px; }
+  .log { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; border-top: 1px solid var(--rule); }
+  .log li { padding: 8px 16px; border-bottom: 1px solid #e8ecf0; font-size: .86rem; }
+  .log .top { display: flex; justify-content: space-between; gap: 8px; }
+  .log .what { font-weight: 600; }
+  .log .det { color: var(--muted); }
+  .st { font-weight: 600; }
+  .st.pending { color: var(--warn); }
+  .st.applied { color: var(--ok); }
+  .st.superseded { color: var(--sql); }
+  .st.aborted { color: var(--danger); }
+  .reset { padding: 10px 16px; border-top: 1px solid var(--rule); }
+
+  dialog { border: 1px solid var(--rule); border-radius: 8px; padding: 0; width: min(560px, 94vw); box-shadow: 0 10px 40px rgba(20, 30, 45, .25); }
+  dialog::backdrop { background: rgba(20, 30, 45, .45); }
+  dialog form { padding: 18px 20px; display: grid; gap: 12px; }
+  label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
+  label span.hint { font-weight: 400; color: var(--muted); }
+  textarea { min-height: 64px; resize: vertical; }
+  input:disabled { background: #eef1f4; color: var(--muted); }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+  .copies { color: var(--muted); font-size: .88rem; }
+  .err { color: var(--danger); font-size: .9rem; min-height: 1.2em; }
+
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius); max-width: 90vw; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 10; }
+  #toast.show { opacity: 1; }
+  #toast.bad { background: var(--danger); }
+
+  @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } .mode { align-items: flex-start; } .mode small { text-align: left; } }
+  @media (max-width: 560px) { .nodes { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>LUT University * Md Abu Hemjal</h1>
+      <h2>Sales data dictionary</h2>
+      <p>Search and edit one dataset that lives in an SQL database and a NoSQL database. Records stored in both are kept in step by replication.</p>
+    </div>
+    <div class="mode">
+      <div class="seg" role="group" aria-label="Replication mode">
+        <button type="button" data-mode="sync">Synchronous</button>
+        <button type="button" data-mode="async">Asynchronous</button>
+      </div>
+      <small id="modeHelp"></small>
+    </div>
+  </header>
+
+  <section class="placement" aria-label="Where records are stored">
+    <div class="bar" id="bar"></div>
+  </section>
+
+  <section class="nodes" id="nodes" aria-label="Database status"></section>
+
+  <div class="grid">
+    <main class="card">
+      <div class="head">
+        <h2>Search</h2>
+        <div class="controls">
+          <div class="seg" role="group" aria-label="Where to search" id="scope">
+            <button type="button" data-scope="all" aria-pressed="true">All databases</button>
+            <button type="button" data-scope="sql" aria-pressed="false">SQL only</button>
+            <button type="button" data-scope="nosql" aria-pressed="false">NoSQL only</button>
+          </div>
+        </div>
+        <div class="controls">
+          <input type="search" id="q" placeholder="Search names, descriptions, types, examples…" aria-label="Search text">
+          <select id="placement" aria-label="Filter by where the record is stored">
+            <option value="">Any placement</option>
+            <option value="sql">Stored in SQL only</option>
+            <option value="nosql">Stored in NoSQL only</option>
+            <option value="both">Stored in both</option>
+          </select>
+          <button class="btn primary" id="add" type="button">Add record</button>
+        </div>
+      </div>
+      <div class="summary" id="summary" aria-live="polite"></div>
+      <div id="banner"></div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Column</th><th>Description</th><th>Example</th><th>Stored in</th><th></th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </main>
+
+    <aside class="card" aria-label="Replication">
+      <div class="head"><h2>Replication</h2></div>
+      <div class="side">
+        <div class="state" id="replState"></div>
+        <div class="row">
+          <button class="btn" id="runNow" type="button">Replicate now</button>
+          <button class="btn" id="verify" type="button">Check consistency</button>
+          <button class="btn" id="repair" type="button">Repair</button>
+        </div>
+        <div class="report" id="report" hidden></div>
+      </div>
+      <ul class="log" id="log"></ul>
+      <div class="reset"><button class="btn small danger" id="reset" type="button">Reset both databases from the CSV</button></div>
+    </aside>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form method="dialog" id="form" novalidate>
+    <h2 id="dlgTitle"></h2>
+    <label>Column name
+      <input type="text" id="f_column_name" autocomplete="off">
+    </label>
+    <label id="placeWrap">Store in
+      <select id="f_placement">
+        <option value="both">Both databases (replicated)</option>
+        <option value="sql">SQL only</option>
+        <option value="nosql">NoSQL only</option>
+      </select>
+    </label>
+    <label>Description <textarea id="f_description"></textarea></label>
+    <label>Data type <input type="text" id="f_data_type" autocomplete="off"></label>
+    <label>Example value <input type="text" id="f_example_value" autocomplete="off"></label>
+    <label>Business meaning <textarea id="f_business_meaning"></textarea></label>
+    <label id="viaWrap">Write to first
+      <select id="f_via"></select>
+      <span class="hint">The other database receives the change through the replication queue.</span>
+    </label>
+    <div class="copies" id="copies"></div>
+    <div class="err" id="formErr" role="alert"></div>
+    <div class="dlg-actions">
+      <button class="btn" type="button" id="cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="save">Save changes</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NAME = { sql: "SQL", nosql: "NoSQL" };
+
+let state = { scope: "all", q: "", placement: "", status: null, token: null };
+let editing = null; // { key, copies, winner } while the dialog edits an existing record
+
+async function api(path, opts = {}) {
+  const init = { method: opts.method || "GET", headers: { "Content-Type": "application/json" } };
+  if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+  const res = await fetch(path, init);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+let toastTimer;
+function toast(msg, bad = false) {
+  const t = $("#toast");
+  t.textContent = msg;
+  t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ""), 4200);
+}
+
+/* ---------- search ---------- */
+function highlight(text, q) {
+  const safe = esc(text);
+  if (!q) return safe;
+  const needle = esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return safe.replace(new RegExp(needle, "gi"), (m) => `<mark>${m}</mark>`);
+}
+
+function chips(r) {
+  const v = r.versions || {};
+  const nodes = r.placement === "both" ? ["sql", "nosql"] : [r.placement];
+  const html = nodes.map((n) => `<span class="chip ${n}">${NAME[n]}${v[n] ? " v" + v[n] : ""}</span>`).join("");
+  const diff = r.diverged ? `<span class="diff" title="The two copies differ until replication finishes.">Copies differ</span>` : "";
+  return `<span class="pair">${html}</span>${diff}`;
+}
+
+async function runSearch() {
+  const p = new URLSearchParams({ scope: state.scope, q: state.q, placement: state.placement });
+  try {
+    const data = await api("/api/search?" + p);
+    const rows = data.results;
+    const where = { all: "across both databases", sql: "in the SQL database", nosql: "in the NoSQL database" }[state.scope];
+    $("#summary").textContent = `${rows.length} record${rows.length === 1 ? "" : "s"} ${where}` + (state.q ? ` matching “${state.q}”` : "");
+    $("#banner").innerHTML = data.unavailable.length
+      ? `<div class="banner">${data.unavailable.map((n) => NAME[n]).join(" and ")} is offline, so results only come from the other database.</div>` : "";
+    $("#rows").innerHTML = rows.length ? rows.map((r) => `
+      <tr>
+        <td class="key"><div class="k">${highlight(r.column_name, state.q)}</div><div class="type">${highlight(r.data_type, state.q)}</div></td>
+        <td class="desc">${highlight(r.description, state.q)}<small>${highlight(r.business_meaning, state.q)}</small></td>
+        <td class="ex">${highlight(r.example_value, state.q)}</td>
+        <td class="where">${chips(r)}</td>
+        <td class="act">
+          <button class="btn small" data-edit="${esc(r.column_name)}" type="button">Edit</button>
+          <button class="btn small danger" data-del="${esc(r.column_name)}" type="button">Delete</button>
+        </td>
+      </tr>`).join("")
+      : `<tr><td colspan="5" class="empty">No records match. Try a shorter search or another database.</td></tr>`;
+  } catch (e) {
+    $("#rows").innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`;
+    $("#summary").textContent = "";
+    $("#banner").innerHTML = "";
+  }
+}
+
+/* ---------- status / replication panel ---------- */
+function renderStatus(s) {
+  state.status = s;
+  document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === s.mode)));
+  $("#modeHelp").textContent = s.mode === "sync"
+    ? "Both copies change together, or the change is cancelled (two-phase commit)."
+    : "A change is saved in one database and copied to the other from a queue.";
+
+  const p = s.placement, tot = Math.max(s.total, 1);
+  const seg = (cls, label, n) => `<div class="${cls}" style="flex:${Math.max(n, 0.0001)} 1 0" title="${label}"><b>${n}</b> ${label}</div>`;
+  $("#bar").innerHTML = seg("s", "SQL only", p.sql) + seg("b", "In both", p.both) + seg("n", "NoSQL only", p.nosql);
+
+  $("#nodes").innerHTML = ["sql", "nosql"].map((n) => {
+    const d = s.nodes[n];
+    const sub = n === "sql" ? "SQLite · relational tables" : s.nosql_engine;
+    return `<div class="node ${n}${d.online ? "" : " off"}">
+      <div><div class="name"><span class="dot"></span>${NAME[n]} database · ${d.online ? "online" : "offline"}</div>
+      <div class="meta">${esc(sub)} · ${d.records} record${d.records === 1 ? "" : "s"}</div></div>
+      <button class="btn small" data-node="${n}" data-online="${d.online}" type="button">${d.online ? "Simulate outage" : "Bring back online"}</button></div>`;
+  }).join("");
+
+  const st = $("#replState");
+  if (s.mode === "sync") {
+    st.className = "state";
+    st.textContent = "Synchronous: nothing is queued. Every change to a record stored in both databases commits on both or on neither.";
+  } else if (s.pending > 0) {
+    st.className = "state pend";
+    st.textContent = `${s.pending} change${s.pending === 1 ? "" : "s"} waiting to be copied. The background replicator retries every few seconds.`;
+  } else {
+    st.className = "state";
+    st.textContent = "Asynchronous: queue is empty, both databases are up to date.";
+  }
+}
+
+function renderLog(items) {
+  $("#log").innerHTML = items.length ? items.map((l) => `
+    <li><div class="top"><span class="what">#${l.seq} ${esc(l.op)} ${esc(l.record_key)} v${l.version}</span><span class="st ${l.status}">${l.status}</span></div>
+    <div class="det">${esc(l.mode)} · ${esc(l.source)} → ${esc(l.target)}${l.attempts ? " · tries " + l.attempts : ""}<br>${esc(l.detail)}</div></li>`).join("")
+    : `<li class="det">No replication activity yet.</li>`;
+}
+
+async function refresh(forceSearch = false) {
+  try {
+    const [s, log] = await Promise.all([api("/api/status"), api("/api/replication/log?limit=40")]);
+    const token = [s.last_seq, s.pending, s.mode, s.nodes.sql.online, s.nodes.nosql.online].join("|");
+    renderStatus(s);
+    renderLog(log);
+    if (forceSearch || token !== state.token) { state.token = token; runSearch(); }
+  } catch (e) { /* server unreachable: keep the last view */ }
+}
+
+/* ---------- dialog ---------- */
+function fillVia(select, copies, preferred) {
+  const s = state.status;
+  select.innerHTML = ["sql", "nosql"].map((n) =>
+    `<option value="${n}"${s.nodes[n].online ? "" : " disabled"}>${NAME[n]}${s.nodes[n].online ? "" : " (offline)"}</option>`).join("");
+  const def = preferred && s.nodes[preferred].online ? preferred : (s.nodes.sql.online ? "sql" : "nosql");
+  select.value = def;
+}
+
+function updateViaVisibility() {
+  const placement = editing ? editing.placement : $("#f_placement").value;
+  $("#viaWrap").hidden = !(state.status.mode === "async" && placement === "both");
+}
+
+async function openForm(key) {
+  $("#formErr").textContent = "";
+  $("#form").reset();
+  editing = null;
+  const create = key === null;
+  $("#dlgTitle").textContent = create ? "Add record" : "Edit record";
+  $("#save").textContent = create ? "Add record" : "Save changes";
+  $("#f_column_name").disabled = !create;
+  $("#placeWrap").hidden = !create;
+  $("#copies").textContent = "";
+  if (!create) {
+    try {
+      const rec = await api("/api/records/" + encodeURIComponent(key));
+      const base = rec.copies[rec.winner];
+      editing = { key, copies: rec.copies, winner: rec.winner, placement: rec.placement };
+      ["column_name", "description", "data_type", "example_value", "business_meaning"].forEach((f) => ($("#f_" + f).value = base[f]));
+      $("#copies").textContent = Object.entries(rec.copies).map(([n, c]) => `${NAME[n]} copy: version ${c.version}`).join(" · ")
+        + (rec.unavailable.length ? ` · ${rec.unavailable.map((n) => NAME[n]).join(", ")} is offline` : "");
+    } catch (e) { toast(e.message, true); return; }
+  }
+  fillVia($("#f_via"), editing && editing.copies, editing && state.status.mode === "async" ? editing.winner : null);
+  updateViaVisibility();
+  $("#dlg").showModal();
+  (create ? $("#f_column_name") : $("#f_description")).focus();
+}
+
+function savedMessage(placement, via) {
+  const mode = state.status.mode;
+  if (placement !== "both") return `Saved in the ${NAME[placement]} database.`;
+  if (mode === "sync") return "Saved in both databases (two-phase commit).";
+  const other = via === "sql" ? "NoSQL" : "SQL";
+  return `Saved in ${NAME[via]}. Copy to ${other} is queued.`;
+}
+
+async function submitForm(ev) {
+  ev.preventDefault();
+  const err = $("#formErr");
+  err.textContent = "";
+  const body = {
+    description: $("#f_description").value,
+    data_type: $("#f_data_type").value,
+    example_value: $("#f_example_value").value,
+    business_meaning: $("#f_business_meaning").value,
+  };
+  const useVia = !$("#viaWrap").hidden;
+  const via = $("#f_via").value;
+  if (useVia) body.via = via;
+  try {
+    let placement;
+    if (editing) {
+      placement = editing.placement;
+      const copies = editing.copies;
+      const seen = state.status.mode === "async" ? copies[via] : copies[editing.winner];
+      if (seen) body.expected_version = seen.version;
+      await api("/api/records/" + encodeURIComponent(editing.key), { method: "PUT", body });
+    } else {
+      placement = $("#f_placement").value;
+      body.column_name = $("#f_column_name").value;
+      body.placement = placement;
+      await api("/api/records", { method: "POST", body });
+    }
+    $("#dlg").close();
+    toast(savedMessage(placement, via));
+    refresh(true);
+  } catch (e) { err.textContent = e.message; }
+}
+
+async function deleteRecord(key) {
+  if (!confirm(`Delete “${key}”? This removes it from every database that stores it.`)) return;
+  try {
+    const rec = await api("/api/records/" + encodeURIComponent(key));
+    const via = state.status.mode === "async" && rec.placement === "both" ? rec.winner : "";
+    const q = new URLSearchParams();
+    if (via) q.set("via", via);
+    q.set("expected_version", rec.copies[via || rec.winner].version);
+    const gone = await api("/api/records/" + encodeURIComponent(key) + "?" + q, { method: "DELETE" });
+    toast(gone.placement === "both" && state.status.mode === "async" ? `Deleted in ${NAME[via]}. Delete in the other database is queued.` : "Deleted.");
+    refresh(true);
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------- wiring ---------- */
+let debounce;
+$("#q").addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { state.q = e.target.value.trim(); runSearch(); }, 220); });
+$("#placement").addEventListener("change", (e) => { state.placement = e.target.value; runSearch(); });
+$("#scope").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-scope]"); if (!b) return;
+  state.scope = b.dataset.scope;
+  document.querySelectorAll("[data-scope]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  runSearch();
+});
+document.querySelector(".mode").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-mode]"); if (!b) return;
+  try { await api("/api/mode", { method: "POST", body: { mode: b.dataset.mode } }); toast(b.dataset.mode === "sync" ? "Synchronous mode. Queued changes were copied first." : "Asynchronous mode."); refresh(true); }
+  catch (er) { toast(er.message, true); }
+});
+$("#nodes").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-node]"); if (!b) return;
+  const goOnline = b.dataset.online !== "true";
+  await api("/api/nodes/" + b.dataset.node, { method: "POST", body: { online: goOnline } });
+  toast(`${NAME[b.dataset.node]} database ${goOnline ? "is back online" : "is now offline"}.`);
+  refresh(true);
+});
+$("#rows").addEventListener("click", (e) => {
+  const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
+  if (ed) openForm(ed.dataset.edit); else if (del) deleteRecord(del.dataset.del);
+});
+$("#add").addEventListener("click", () => openForm(null));
+$("#cancel").addEventListener("click", () => $("#dlg").close());
+$("#f_placement").addEventListener("change", updateViaVisibility);
+$("#form").addEventListener("submit", submitForm);
+
+$("#runNow").addEventListener("click", async () => {
+  const r = await api("/api/replication/run", { method: "POST" });
+  toast(`Replicated ${r.applied} · superseded ${r.superseded} · waiting ${r.waiting}`);
+  refresh(true);
+});
+
+function showReport(html) { const r = $("#report"); r.hidden = false; r.innerHTML = html; }
+function reportHtml(v) {
+  const bad = v.diverged.length + v.missing.length;
+  let h = `<strong>${v.in_sync} of ${v.checked}</strong> shared records are identical in both databases.`;
+  if (bad) {
+    h += `<ul>${v.diverged.map((d) => `<li>${esc(d.key)}: SQL v${d.sql} vs NoSQL v${d.nosql}${d.pending ? " (copy pending)" : ""}</li>`).join("")}`
+      + `${v.missing.map((m) => `<li>${esc(m.key)}: missing in ${NAME[m.missing_on]}${m.pending ? " (copy pending)" : ""}</li>`).join("")}</ul>`;
+  }
+  return h;
+}
+$("#verify").addEventListener("click", async () => {
+  try { showReport(reportHtml(await api("/api/replication/verify", { method: "POST" }))); }
+  catch (e) { showReport(esc(e.message)); }
+});
+$("#repair").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/replication/repair", { method: "POST" });
+    showReport(`Repaired ${r.repaired} record${r.repaired === 1 ? "" : "s"}.<br>` + reportHtml(r.after));
+    refresh(true);
+  } catch (e) { showReport(esc(e.message)); }
+});
+$("#reset").addEventListener("click", async () => {
+  if (!confirm("Delete all changes and reload both databases from the CSV file?")) return;
+  await api("/api/reset", { method: "POST" });
+  $("#report").hidden = true;
+  toast("Both databases were reloaded from the CSV.");
+  refresh(true);
+});
+
+refresh(true);
+setInterval(refresh, 2500);
+</script>
+</body>
+</html>
