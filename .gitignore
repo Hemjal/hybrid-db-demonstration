@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+.pytest_cache/
+
+# Local database/runtime files
+/data/*.db
+/data/*.db-*
+/data/documents.json

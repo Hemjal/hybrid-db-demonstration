@@ -20,10 +20,11 @@ The first start creates `data/sql.db`, `data/documents.json` and `data/replicati
 | SQL | Relational | SQLite, table `data_dictionary` with primary key, `CHECK` constraint, index, parameterised `LIKE` queries | Fixed schema, constraints, transactions |
 | NoSQL | Document store | JSON documents (`_id` + fields + nested `meta`) queried with MongoDB-style filters (`$or`, `$regex`, dotted paths) | Schema-less documents, nested metadata |
 
-The NoSQL side defaults to a small embedded document engine so the project runs with no installation. To use a real MongoDB server instead:
+The NoSQL side defaults to a small embedded document engine so the project runs with no installation. To use a real MongoDB server instead (Using docker):
 
 ```bash
-pip install pymongo
+docker run --name mongodb -p 27017:27017 -d mongo
+docker exec mongodb mongosh --eval 'db.runCommand({ ping: 1 })'
 NOSQL_BACKEND=mongo MONGO_URI=mongodb://localhost:27017 python app.py
 ```
 
