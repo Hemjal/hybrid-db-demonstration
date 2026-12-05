@@ -7,29 +7,29 @@ The app loads `data/Sales_transactions_2022_2025.csv` into SQLite and a NoSQL do
 ```bash
 python -m venv venv                  # Create virtual environment
 source venv/bin/activate            # Activate venv (Ubuntu)
-pip install -r requirements.txt     # only Flask is required
+pip install -r requirements.txt     # Flask and PyMongo
+docker run --name mongodb -p 27017:27017 -d mongo
+docker exec mongodb mongosh --eval 'db.runCommand({ ping: 1 })'
 python app.py                       # open http://127.0.0.1:5000
 python -m unittest discover -s tests -v   # automated tests
 ```
 
-The first start creates `data/sales_transactions.db`, `data/sales_transactions_documents.json` and `data/sales_transactions_replication_log.db`, then loads the transaction CSV. Use **Reload transactions from CSV** in the UI to discard changes and restore the original split.
+MongoDB must be running before starting the app. Set `MONGO_URI` if your server is not at `mongodb://localhost:27017`. The app stores documents in the `sales_assignment.sales_transactions` MongoDB collection; it does not create a local JSON document store. The first start also creates `data/sales_transactions.db` and `data/sales_transactions_replication_log.db`, then loads the transaction CSV. Use **Reload transactions from CSV** in the UI to discard changes and restore the original split.
 
 ## The two databases
 
 | | Type | Implementation | Why this type |
 |---|---|---|---|
 | SQL | Relational | SQLite, table `sales_transactions` with a CSV-derived schema, row key, placement constraint, index, parameterized `LIKE` queries | Structured records, constraints, and transactions |
-| NoSQL | Document store | JSON documents (`_id` + transaction fields + nested `meta`) queried with MongoDB-style filters (`$or`, `$regex`, dotted paths) | Flexible documents and nested replication metadata |
+| NoSQL | Document store | MongoDB collection with BSON documents (`_id` + transaction fields + nested `meta`) and MongoDB queries (`$or`, `$regex`, dotted paths) | Flexible documents and nested replication metadata |
 
-The NoSQL side defaults to a small embedded document engine so the project runs with no installation. To use a real MongoDB server instead (Using docker):
+MongoDB is the only supported NoSQL backend. The default URI and database can be overridden with `MONGO_URI` and `MONGO_DB_NAME`:
 
 ```bash
-docker run --name mongodb -p 27017:27017 -d mongo
-docker exec mongodb mongosh --eval 'db.runCommand({ ping: 1 })'
-NOSQL_BACKEND=mongo MONGO_URI=mongodb://localhost:27017 python app.py
+MONGO_URI=mongodb://localhost:27017 MONGO_DB_NAME=sales_assignment python app.py
 ```
 
-The MongoDB engine uses the same filters and the same interface as the embedded one. It could not be tested against a live MongoDB server while this project was written; the embedded engine is what the tests cover.
+The tests connect to MongoDB too, so start the server before running them.
 
 ## Data placement (1/3, 1/3, 1/3)
 
@@ -62,7 +62,7 @@ If a database is down the write is cancelled on both, so the copies never differ
 
 **Anti-entropy.** *Check consistency* compares every shared record on both databases. *Repair* ships the queue first, then copies the winning version over any copy that still differs or is missing.
 
-Every replicated write, abort, repair and conflict decision is recorded in `replication_log.db` and shown in the UI.
+Every replicated write, abort, repair and conflict decision is recorded in `sales_transactions_replication_log.db` and shown in the UI.
 
 ## Files
 
@@ -70,7 +70,7 @@ Every replicated write, abort, repair and conflict decision is recorded in `repl
 |---|---|
 | `app.py` | Flask server and JSON API |
 | `sql_store.py` | SQL node (SQLite) |
-| `nosql_store.py` | NoSQL node (document engines) |
+| `nosql_store.py` | MongoDB document-store node |
 | `replication.py` | Coordinator: 2PC, log shipping, conflict resolution, anti-entropy |
 | `loader.py` | Transaction CSV import, split assignment, and dictionary metadata |
 | `static/index.html` | Front end |
@@ -79,4 +79,4 @@ Every replicated write, abort, repair and conflict decision is recorded in `repl
 ## Known limits
 
 * The coordinator runs in the same process as both databases, so "two-phase commit" does not cover a crash of the coordinator itself between the two commits.
-* The NoSQL JSON engine is embedded for easy setup. A real MongoDB server can be selected with `NOSQL_BACKEND=mongo`; both engines use the same transaction documents and replication interface.
+* MongoDB must remain available while the application is running; there is no local-file fallback.

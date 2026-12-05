@@ -66,7 +66,7 @@
   .btn.small { padding: 4px 9px; font-size: .88rem; }
   .btn:disabled { opacity: .5; cursor: not-allowed; }
 
-  .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
   .card { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
   .card > .head { padding: 14px 16px; border-bottom: 1px solid var(--rule); }
 
@@ -100,12 +100,15 @@
 
   .side { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
   .side .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .replication-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 14px 16px; align-items: start; }
+  .replication-controls { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .state { padding: 9px 12px; border-radius: var(--radius); background: var(--paper); font-size: .92rem; }
   .state.pend { background: var(--warn-bg); color: var(--warn); }
   .report { font-size: .9rem; padding: 9px 12px; border: 1px dashed var(--rule); border-radius: var(--radius); }
   .report ul { margin: 6px 0 0; padding-left: 18px; }
-  .log { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; border-top: 1px solid var(--rule); }
+  .log { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow: auto; border-top: 1px solid var(--rule); }
   .log li { padding: 8px 16px; border-bottom: 1px solid #e8ecf0; font-size: .86rem; }
+  .log li.initial-load { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
   .log .top { display: flex; justify-content: space-between; gap: 8px; }
   .log .what { font-weight: 600; }
   .log .det { color: var(--muted); }
@@ -133,6 +136,7 @@
   #toast.bad { background: var(--danger); }
 
   @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } .mode { align-items: flex-start; } .mode small { text-align: left; } }
+  @media (max-width: 700px) { .replication-layout { grid-template-columns: 1fr; } }
   @media (max-width: 560px) { .nodes { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -162,6 +166,23 @@
   <section class="nodes" id="nodes" aria-label="Database status"></section>
 
   <div class="grid">
+    <aside class="card" aria-label="Replication">
+      <div class="head"><h2>Replication</h2></div>
+      <div class="replication-layout">
+        <div class="replication-controls">
+          <div class="state" id="replState"></div>
+          <div class="row">
+            <button class="btn" id="runNow" type="button">Replicate now</button>
+            <button class="btn" id="verify" type="button">Check consistency</button>
+            <button class="btn" id="repair" type="button">Repair</button>
+          </div>
+          <div class="report" id="report" hidden></div>
+        </div>
+        <ul class="log" id="log"></ul>
+      </div>
+      <div class="reset" id="resetFallback"><button class="btn small danger" id="reset" type="button">Reload transactions from CSV</button></div>
+    </aside>
+
     <main class="card">
       <div class="head">
         <h2>Search transactions</h2>
@@ -197,21 +218,6 @@
         <button class="btn" id="nextPage" type="button">Next</button>
       </div>
     </main>
-
-    <aside class="card" aria-label="Replication">
-      <div class="head"><h2>Replication</h2></div>
-      <div class="side">
-        <div class="state" id="replState"></div>
-        <div class="row">
-          <button class="btn" id="runNow" type="button">Replicate now</button>
-          <button class="btn" id="verify" type="button">Check consistency</button>
-          <button class="btn" id="repair" type="button">Repair</button>
-        </div>
-        <div class="report" id="report" hidden></div>
-      </div>
-      <ul class="log" id="log"></ul>
-      <div class="reset"><button class="btn small danger" id="reset" type="button">Reload transactions from CSV</button></div>
-    </aside>
   </div>
 </div>
 
@@ -359,10 +365,21 @@ function renderStatus(s) {
 }
 
 function renderLog(items) {
-  $("#log").innerHTML = items.length ? items.map((l) => `
-    <li><div class="top"><span class="what">#${l.seq} ${esc(l.op)} ${esc(l.record_key)} v${l.version}</span><span class="st ${l.status}">${l.status}</span></div>
-    <div class="det">${esc(l.mode)} · ${esc(l.source)} → ${esc(l.target)}${l.attempts ? " · tries " + l.attempts : ""}<br>${esc(l.detail)}</div></li>`).join("")
-    : `<li class="det">No replication activity yet.</li>`;
+  const initialLoad = items.find((l) => l.mode === "load" && l.source === "csv"
+    && l.target === "sql+nosql" && l.detail === "initial load from sales_transactions_2022_2025.csv");
+  const reset = $("#reset");
+  const fallback = $("#resetFallback");
+  fallback.append(reset);
+  fallback.hidden = Boolean(initialLoad);
+  $("#log").innerHTML = items.length ? items.map((l) => {
+    const isInitialLoad = l === initialLoad;
+    return `
+      <li${isInitialLoad ? ' class="initial-load"' : ""}>
+        <div><div class="top"><span class="what">#${l.seq} ${esc(l.op)} ${esc(l.record_key)} v${l.version}</span><span class="st ${l.status}">${l.status}</span></div>
+        <div class="det">${esc(l.mode)} · ${esc(l.source)} → ${esc(l.target)}${l.attempts ? " · tries " + l.attempts : ""}<br>${esc(l.detail)}</div></div>
+        ${isInitialLoad ? `<span class="reset-slot"></span>` : ""}</li>`;
+  }).join("") : `<li class="det">No replication activity yet.</li>`;
+  if (initialLoad) $("#log .reset-slot").append(reset);
 }
 
 async function refresh(forceSearch = false) {

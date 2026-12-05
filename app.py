@@ -26,7 +26,7 @@ def create_app(data_dir=None, auto_replicate=True, interval=None):
     field_metadata = loader.read_data_dictionary(DICTIONARY_PATH)
 
     sql = SQLStore(data_dir / "sales_transactions.db")
-    nosql = NoSQLStore(make_engine(data_dir))
+    nosql = NoSQLStore(make_engine())
     repl = Replicator(sql, nosql, data_dir / "sales_transactions_replication_log.db")
     loader.seed_if_empty(CSV_PATH, repl)
     if auto_replicate:

@@ -1,19 +1,47 @@
 """Run with: python -m unittest discover -s tests -v"""
 import csv
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from uuid import uuid4
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import app as app_module  # noqa: E402
 from app import create_app  # noqa: E402
+from pymongo import MongoClient  # noqa: E402
 
 
-class Base(unittest.TestCase):
+class MongoTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        uri = os.environ.get("MONGO_URI", "mongodb://localhost:27017")
+        try:
+            with MongoClient(uri, serverSelectionTimeoutMS=1000) as client:
+                client.admin.command("ping")
+        except Exception as error:
+            raise unittest.SkipTest(f"MongoDB server required for tests: {error}") from error
+
     def setUp(self):
+        self.mongo_db_name = f"assignment_test_{uuid4().hex}"
+        self.mongo_env = patch.dict(os.environ, {"MONGO_DB_NAME": self.mongo_db_name})
+        self.mongo_env.start()
+        self.apps = []
+
+    def tearDown(self):
+        for app in self.apps:
+            client = app.replicator.nodes["nosql"].engine.client
+            client.drop_database(self.mongo_db_name)
+            client.close()
+        self.mongo_env.stop()
+
+
+class Base(MongoTestCase):
+    def setUp(self):
+        super().setUp()
         self.tmp = tempfile.TemporaryDirectory()
         source = app_module.CSV_PATH
         fixture_path = Path(self.tmp.name) / "transactions.csv"
@@ -27,12 +55,14 @@ class Base(unittest.TestCase):
         self.csv_patch = patch.object(app_module, "CSV_PATH", fixture_path)
         self.csv_patch.start()
         self.app = create_app(self.tmp.name, auto_replicate=False)
+        self.apps.append(self.app)
         self.c = self.app.test_client()
         self.r = self.app.replicator
 
     def tearDown(self):
         self.csv_patch.stop()
         self.tmp.cleanup()
+        super().tearDown()
 
     def search(self, scope="all", q="", placement="", page=1, per_page=50):
         return self.c.get("/api/search", query_string={
@@ -67,10 +97,11 @@ class PlacementTests(Base):
         self.assertFalse(nosql_only & {row["record_id"] for row in self.r.nodes["sql"].all()})
 
 
-class FullDatasetTests(unittest.TestCase):
+class FullDatasetTests(MongoTestCase):
     def test_attached_csv_is_loaded_and_split_without_losing_duplicate_ids(self):
         with tempfile.TemporaryDirectory() as directory:
             app = create_app(directory, auto_replicate=False)
+            self.apps.append(app)
             repl = app.replicator
             client = app.test_client()
             status = repl.stats()
@@ -159,10 +190,7 @@ class SyncReplicationTests(Base):
         before = self.r.nodes["sql"].get(key)
         original_put = self.r.nodes["nosql"].put
 
-        def fail_put(rec):
-            raise RuntimeError("disk full")
-
-        self.r.nodes["nosql"].put = fail_put
+        self.r.nodes["nosql"].put = Mock(side_effect=RuntimeError("disk full"))
         with self.assertRaises(RuntimeError):
             self.r.update(key, {"Quantity": "77"})
         self.r.nodes["nosql"].put = original_put
@@ -301,6 +329,7 @@ class PersistenceTests(Base):
         key = self.search(placement="both", per_page=1)["results"][0]["record_id"]
         self.c.put(f"/api/records/{key}", json={"Product_Name": "Persisted edit"})
         app2 = create_app(self.tmp.name, auto_replicate=False)
+        self.apps.append(app2)
         status = app2.test_client().get("/api/status").get_json()
         self.assertEqual(status["total"], 6)
         self.assertEqual(app2.replicator.nodes["nosql"].get(key)["Product_Name"],

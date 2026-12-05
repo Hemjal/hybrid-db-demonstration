@@ -1,2 +1,2 @@
 Flask>=3.0
-pymongo>=4.6   # only needed with NOSQL_BACKEND=mongo
+pymongo>=4.6
