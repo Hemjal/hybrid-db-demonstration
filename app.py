@@ -14,16 +14,20 @@ from replication import Replicator
 from sql_store import SQLStore
 
 BASE = Path(__file__).parent
-CSV_PATH = BASE / "data" / "sales_data_dictionary.csv"
+CSV_PATH = BASE / "data" / "Sales_transactions_2022_2025.csv"
+DICTIONARY_PATH = BASE / "data" / "sales_data_dictionary.csv"
 
 
 def create_app(data_dir=None, auto_replicate=True, interval=None):
     data_dir = Path(data_dir or BASE / "data")
     data_dir.mkdir(parents=True, exist_ok=True)
 
-    sql = SQLStore(data_dir / "sql.db")
+    loader.read_csv(CSV_PATH)
+    field_metadata = loader.read_data_dictionary(DICTIONARY_PATH)
+
+    sql = SQLStore(data_dir / "sales_transactions.db")
     nosql = NoSQLStore(make_engine(data_dir))
-    repl = Replicator(sql, nosql, data_dir / "replication_log.db")
+    repl = Replicator(sql, nosql, data_dir / "sales_transactions_replication_log.db")
     loader.seed_if_empty(CSV_PATH, repl)
     if auto_replicate:
         repl.start(interval or float(os.environ.get("REPL_INTERVAL", "5")))
@@ -62,8 +66,26 @@ def create_app(data_dir=None, auto_replicate=True, interval=None):
     @app.get("/api/search")
     def search():
         placement = request.args.get("placement") or None
-        return jsonify(repl.search(request.args.get("scope", "all"),
-                                   request.args.get("q", "").strip(), placement))
+        try:
+            page = int(request.args.get("page", "1"))
+            per_page = int(request.args.get("per_page", "50"))
+        except ValueError as exc:
+            raise ValidationError("page and per_page must be integers") from exc
+        if page < 1 or not 1 <= per_page <= 100:
+            raise ValidationError("page must be positive and per_page must be between 1 and 100")
+
+        data = repl.search(request.args.get("scope", "all"),
+                           request.args.get("q", "").strip(), placement)
+        total = len(data["results"])
+        start = (page - 1) * per_page
+        data.update(results=data["results"][start:start + per_page],
+                    page=page, per_page=per_page,
+                    total=total, pages=(total + per_page - 1) // per_page)
+        return jsonify(data)
+
+    @app.get("/api/fields")
+    def fields():
+        return jsonify(field_metadata)
 
     @app.get("/api/records/<path:key>")
     def get_record(key):

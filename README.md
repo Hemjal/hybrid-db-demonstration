@@ -1,6 +1,6 @@
-# Sales data dictionary on SQL + NoSQL with replication
+# Sales transactions on SQL + NoSQL with replication
 
-One dataset (`data/sales_data_dictionary.csv`, 36 rows) stored in two different kinds of database, with a web front end to search and edit it and a replication protocol that keeps the shared records consistent.
+The app loads `data/Sales_transactions_2022_2025.csv` into SQLite and a NoSQL document store. Each CSV row is assigned to exactly one of three placements: SQL only, NoSQL only, or both (replicated). The data dictionary supplies field names, types, and descriptions for the edit form.
 
 ## Run it
 
@@ -9,17 +9,17 @@ python -m venv venv                  # Create virtual environment
 source venv/bin/activate            # Activate venv (Ubuntu)
 pip install -r requirements.txt     # only Flask is required
 python app.py                       # open http://127.0.0.1:5000
-python -m unittest discover -s tests -v   # 25 automated tests
+python -m unittest discover -s tests -v   # automated tests
 ```
 
-The first start creates `data/sql.db`, `data/documents.json` and `data/replication_log.db` and loads the CSV. Delete those three files (or press "Reset both databases" in the UI) to start over.
+The first start creates `data/sales_transactions.db`, `data/sales_transactions_documents.json` and `data/sales_transactions_replication_log.db`, then loads the transaction CSV. Use **Reload transactions from CSV** in the UI to discard changes and restore the original split.
 
 ## The two databases
 
 | | Type | Implementation | Why this type |
 |---|---|---|---|
-| SQL | Relational | SQLite, table `data_dictionary` with primary key, `CHECK` constraint, index, parameterised `LIKE` queries | Fixed schema, constraints, transactions |
-| NoSQL | Document store | JSON documents (`_id` + fields + nested `meta`) queried with MongoDB-style filters (`$or`, `$regex`, dotted paths) | Schema-less documents, nested metadata |
+| SQL | Relational | SQLite, table `sales_transactions` with a CSV-derived schema, row key, placement constraint, index, parameterized `LIKE` queries | Structured records, constraints, and transactions |
+| NoSQL | Document store | JSON documents (`_id` + transaction fields + nested `meta`) queried with MongoDB-style filters (`$or`, `$regex`, dotted paths) | Flexible documents and nested replication metadata |
 
 The NoSQL side defaults to a small embedded document engine so the project runs with no installation. To use a real MongoDB server instead (Using docker):
 
@@ -33,12 +33,14 @@ The MongoDB engine uses the same filters and the same interface as the embedded 
 
 ## Data placement (1/3, 1/3, 1/3)
 
-Row *i* of the CSV goes to NoSQL only (*i* mod 3 = 0), SQL only (1) or both (2). The 36 rows give exactly **12 NoSQL only, 12 SQL only, 12 in both**, so each database holds 24 records. The coloured bar at the top of the page shows this live.
+Row *i* of the transaction CSV goes to NoSQL only (*i* mod 3 = 0), SQL only (1), or both (2). With 18,045 rows, there are exactly **6,015 NoSQL-only, 6,015 SQL-only, and 6,015 shared** records; each database contains 12,030 rows. The colored bar at the top of the page shows the current counts.
+
+Some rows have the same `Transaction_ID` (including exact duplicate rows), so each source row gets a stable internal `record_id`. This preserves every CSV row and lets the UI modify or delete one specific row without treating `Transaction_ID` as unique.
 
 ## Front end
 
-* Search **all databases**, **SQL only** or **NoSQL only**; free text over every field, plus a placement filter. "All" merges both databases, shows where each record is stored with its version, and flags records whose two copies differ.
-* **Add**, **edit** and **delete** records. The column name (primary key) cannot be changed.
+* Search transactions across **all databases**, **SQL only**, or **NoSQL only**, with free-text and placement filters. Results are paginated; shared rows show copy versions and any differences.
+* **Add**, **edit**, and **delete** transaction records. The internal row key is immutable; `Transaction_ID` remains ordinary editable CSV data.
 * Replication panel: queue state, replication log, *Replicate now*, *Check consistency*, *Repair*.
 * Controls to test replication: switch mode, and *Simulate outage* for either database.
 
@@ -70,11 +72,11 @@ Every replicated write, abort, repair and conflict decision is recorded in `repl
 | `sql_store.py` | SQL node (SQLite) |
 | `nosql_store.py` | NoSQL node (document engines) |
 | `replication.py` | Coordinator: 2PC, log shipping, conflict resolution, anti-entropy |
-| `loader.py` | CSV import and the 1/3 split |
+| `loader.py` | Transaction CSV import, split assignment, and dictionary metadata |
 | `static/index.html` | Front end |
 | `tests/test_system.py` | Tests |
 
 ## Known limits
 
 * The coordinator runs in the same process as both databases, so "two-phase commit" does not cover a crash of the coordinator itself between the two commits.
-* The supplied CSV is a data dictionary (one row per column of a sales dataset), so each of its rows is one record here.
+* The NoSQL JSON engine is embedded for easy setup. A real MongoDB server can be selected with `NOSQL_BACKEND=mongo`; both engines use the same transaction documents and replication interface.

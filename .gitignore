@@ -9,3 +9,5 @@ venv/
 /data/*.db
 /data/*.db-*
 /data/documents.json
+/data/sales_transactions_documents.json
+/data/sales_transactions_documents.json.tmp

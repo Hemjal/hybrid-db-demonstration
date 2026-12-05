@@ -3,7 +3,7 @@
 Records are stored as schema-less JSON documents with the replication metadata
 nested in a `meta` sub-document:
 
-    {"_id": "Order_ID", "description": "...", "data_type": "Text", ...,
+    {"_id": "row-000001", "Transaction_ID": "...", "Order_ID": "...", ...,
      "meta": {"placement": "both", "version": 3, "updated_at": "..."}}
 
 Two interchangeable engines speak the same MongoDB-style filter language:
@@ -19,9 +19,7 @@ import os
 import re
 import threading
 
-from common import EDITABLE, NodeUnavailable
-
-TEXT_FIELDS = ["_id"] + EDITABLE
+from common import EDITABLE, RECORD_KEY, NodeUnavailable
 
 
 def _get_path(doc, path):
@@ -84,6 +82,11 @@ class EmbeddedEngine:
             self._docs[doc["_id"]] = copy.deepcopy(doc)
             self._flush()
 
+    def replace_many(self, docs):
+        with self._lock:
+            self._docs.update({doc["_id"]: copy.deepcopy(doc) for doc in docs})
+            self._flush()
+
     def delete(self, _id):
         with self._lock:
             self._docs.pop(_id, None)
@@ -96,11 +99,12 @@ class EmbeddedEngine:
 
 
 class MongoEngine:
-    def __init__(self, uri, db_name="sales_dictionary"):
-        from pymongo import MongoClient  # imported lazily: only needed for this engine
+    def __init__(self, uri, db_name="sales_assignment"):
+        from pymongo import MongoClient, ReplaceOne  # imported only for this engine
         client = MongoClient(uri, serverSelectionTimeoutMS=3000)
         client.admin.command("ping")  # fail fast if the server is not reachable
-        self.col = client[db_name]["data_dictionary"]
+        self.col = client[db_name]["sales_transactions"]
+        self._replace_one = ReplaceOne
         self.name = f"MongoDB ({uri})"
 
     def find(self, query):
@@ -112,6 +116,13 @@ class MongoEngine:
     def replace(self, doc):
         self.col.replace_one({"_id": doc["_id"]}, doc, upsert=True)
 
+    def replace_many(self, docs):
+        if docs:
+            self.col.bulk_write([
+                self._replace_one({"_id": doc["_id"]}, doc, upsert=True)
+                for doc in docs
+            ], ordered=True)
+
     def delete(self, _id):
         self.col.delete_one({"_id": _id})
 
@@ -122,7 +133,7 @@ class MongoEngine:
 def make_engine(data_dir):
     if os.environ.get("NOSQL_BACKEND", "embedded").lower() == "mongo":
         return MongoEngine(os.environ.get("MONGO_URI", "mongodb://localhost:27017"))
-    return EmbeddedEngine(os.path.join(str(data_dir), "documents.json"))
+    return EmbeddedEngine(os.path.join(str(data_dir), "sales_transactions_documents.json"))
 
 
 class NoSQLStore:
@@ -140,7 +151,7 @@ class NoSQLStore:
     # ---- record <-> document mapping -------------------------------------
     @staticmethod
     def to_doc(rec):
-        doc = {"_id": rec["column_name"]}
+        doc = {"_id": rec[RECORD_KEY]}
         for f in EDITABLE:
             doc[f] = rec[f]
         doc["meta"] = {k: rec[k] for k in ("placement", "version", "updated_at")}
@@ -150,7 +161,7 @@ class NoSQLStore:
     def from_doc(doc):
         if doc is None:
             return None
-        rec = {"column_name": doc["_id"]}
+        rec = {RECORD_KEY: doc["_id"]}
         for f in EDITABLE:
             rec[f] = doc.get(f, "")
         rec.update(doc["meta"])
@@ -166,7 +177,8 @@ class NoSQLStore:
         query = {}
         if q:
             pattern = re.escape(q)
-            query["$or"] = [{f: {"$regex": pattern, "$options": "i"}} for f in TEXT_FIELDS]
+            query["$or"] = [
+                {f: {"$regex": pattern, "$options": "i"}} for f in ["_id", *EDITABLE]]
         if placement:
             query["meta.placement"] = placement
         return [self.from_doc(d) for d in self.engine.find(query)]
@@ -176,8 +188,11 @@ class NoSQLStore:
 
     # ---- writes ----------------------------------------------------------
     def put(self, rec):
+        self.put_many([rec])
+
+    def put_many(self, records):
         self._check()
-        self.engine.replace(self.to_doc(rec))
+        self.engine.replace_many([self.to_doc(rec) for rec in records])
 
     def delete(self, key):
         self._check()

@@ -32,8 +32,9 @@ repair() converges any copies that still differ.
 import json
 import sqlite3
 import threading
+import uuid
 
-from common import (EDITABLE, NODES, PLACEMENTS, Conflict, NodeUnavailable, NotFound,
+from common import (EDITABLE, NODES, PLACEMENTS, RECORD_KEY, Conflict, NodeUnavailable, NotFound,
                     ValidationError, clean_fields, now_iso, same_copy)
 
 PRIORITY = {"sql": 1, "nosql": 0}  # final tie-breaker so ranks are never equal
@@ -173,7 +174,7 @@ class Replicator:
         for n, node in self.nodes.items():
             try:
                 for r in node.search(q, placement):
-                    matched.setdefault(r["column_name"], {})[n] = r
+                    matched.setdefault(r[RECORD_KEY], {})[n] = r
             except NodeUnavailable:
                 unavailable.append(n)
 
@@ -193,7 +194,7 @@ class Replicator:
             results.append(dict(full[win], matched_in=sorted(cps),
                                 versions={n: r["version"] for n, r in full.items()},
                                 diverged=diverged))
-        results.sort(key=lambda r: r["column_name"].lower())
+        results.sort(key=lambda r: r[RECORD_KEY].lower())
         return {"results": results, "unavailable": unavailable}
 
     def stats(self):
@@ -202,7 +203,7 @@ class Replicator:
             items = node.peek_all()
             nodes[n] = {"online": node.online, "records": len(items)}
             for r in items:
-                placement_of.setdefault(r["column_name"], r["placement"])
+                placement_of.setdefault(r[RECORD_KEY], r["placement"])
         counts = {p: 0 for p in PLACEMENTS}
         for p in placement_of.values():
             counts[p] += 1
@@ -215,13 +216,14 @@ class Replicator:
     # ====================================================================
     def create(self, fields, placement, via=None):
         data = clean_fields(fields)
-        key = data.get("column_name", "")
-        if not key:
-            raise ValidationError("Column name is required.")
+        if not data.get("Transaction_ID"):
+            raise ValidationError("Transaction_ID is required.")
         if placement not in PLACEMENTS:
             raise ValidationError("placement must be sql, nosql or both.")
+        key = str(uuid.uuid4())
         rec = {f: data.get(f, "") for f in EDITABLE}
-        rec.update(column_name=key, placement=placement, version=1, updated_at=now_iso())
+        rec.update({RECORD_KEY: key, "placement": placement, "version": 1,
+                    "updated_at": now_iso()})
         with self.lock:
             found, _ = self.copies(key)
             if found:
@@ -233,7 +235,6 @@ class Replicator:
         with self.lock:
             base, via = self._base_for_write(key, via, expected_version)
             data = clean_fields(fields)
-            data.pop("column_name", None)  # the key is immutable
             new = dict(base, **{f: data[f] for f in EDITABLE if f in data})
             new.update(version=base["version"] + 1, updated_at=now_iso())
             self._write("update", key, new, via)
@@ -399,8 +400,8 @@ class Replicator:
         """Compare all 'both' records on the two nodes."""
         for n in NODES:
             self.nodes[n]._check()
-        a = {r["column_name"]: r for r in self.nodes["sql"].all("both")}
-        b = {r["column_name"]: r for r in self.nodes["nosql"].all("both")}
+        a = {r[RECORD_KEY]: r for r in self.nodes["sql"].all("both")}
+        b = {r[RECORD_KEY]: r for r in self.nodes["nosql"].all("both")}
         pending = self._pending_keys()
         in_sync, diverged, missing = 0, [], []
         for key in sorted(set(a) | set(b), key=str.lower):

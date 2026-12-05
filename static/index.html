@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sales data dictionary · SQL + NoSQL</title>
+<title>Sales transactions · SQL + NoSQL</title>
 <style>
   :root {
     --ink: #1d2733;
@@ -78,7 +78,7 @@
   .banner { margin: 10px 16px 0; padding: 9px 12px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn); border: 1px solid #ecd2a6; }
 
   .tablewrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  table { border-collapse: collapse; width: 100%; min-width: 1100px; }
   th { text-align: left; font-weight: 600; color: var(--muted); font-size: .86rem; padding: 9px 16px; border-bottom: 1px solid var(--rule); }
   td { padding: 11px 16px; border-bottom: 1px solid #e8ecf0; vertical-align: top; }
   tr:last-child td { border-bottom: 0; }
@@ -118,7 +118,8 @@
 
   dialog { border: 1px solid var(--rule); border-radius: 8px; padding: 0; width: min(560px, 94vw); box-shadow: 0 10px 40px rgba(20, 30, 45, .25); }
   dialog::backdrop { background: rgba(20, 30, 45, .45); }
-  dialog form { padding: 18px 20px; display: grid; gap: 12px; }
+  dialog form { padding: 18px 20px; display: grid; gap: 12px; max-height: 90vh; overflow-y: auto; }
+  #recordFields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
   label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
   label span.hint { font-weight: 400; color: var(--muted); }
   textarea { min-height: 64px; resize: vertical; }
@@ -142,8 +143,8 @@
   <header class="top">
     <div>
       <h1>LUT University * Md Abu Hemjal</h1>
-      <h2>Sales data dictionary</h2>
-      <p>Search and edit one dataset that lives in an SQL database and a NoSQL database. Records stored in both are kept in step by replication.</p>
+      <h2>Sales transactions</h2>
+      <p>Search, modify, and replicate transaction records stored across SQL and NoSQL databases. The data dictionary provides field descriptions.</p>
     </div>
     <div class="mode">
       <div class="seg" role="group" aria-label="Replication mode">
@@ -163,7 +164,7 @@
   <div class="grid">
     <main class="card">
       <div class="head">
-        <h2>Search</h2>
+        <h2>Search transactions</h2>
         <div class="controls">
           <div class="seg" role="group" aria-label="Where to search" id="scope">
             <button type="button" data-scope="all" aria-pressed="true">All databases</button>
@@ -172,7 +173,7 @@
           </div>
         </div>
         <div class="controls">
-          <input type="search" id="q" placeholder="Search names, descriptions, types, examples…" aria-label="Search text">
+          <input type="search" id="q" placeholder="Search any transaction field…" aria-label="Search transactions">
           <select id="placement" aria-label="Filter by where the record is stored">
             <option value="">Any placement</option>
             <option value="sql">Stored in SQL only</option>
@@ -186,9 +187,14 @@
       <div id="banner"></div>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>Column</th><th>Description</th><th>Example</th><th>Stored in</th><th></th></tr></thead>
+          <thead><tr><th>Transaction</th><th>Date</th><th>Customer</th><th>Product</th><th>Category</th><th>Qty</th><th>Sales</th><th>Profit</th><th>Stored in</th><th></th></tr></thead>
           <tbody id="rows"></tbody>
         </table>
+      </div>
+      <div class="side row" aria-label="Search pages">
+        <button class="btn" id="previousPage" type="button">Previous</button>
+        <span class="state" id="pageState" aria-live="polite"></span>
+        <button class="btn" id="nextPage" type="button">Next</button>
       </div>
     </main>
 
@@ -204,7 +210,7 @@
         <div class="report" id="report" hidden></div>
       </div>
       <ul class="log" id="log"></ul>
-      <div class="reset"><button class="btn small danger" id="reset" type="button">Reset both databases from the CSV</button></div>
+      <div class="reset"><button class="btn small danger" id="reset" type="button">Reload transactions from CSV</button></div>
     </aside>
   </div>
 </div>
@@ -212,9 +218,6 @@
 <dialog id="dlg">
   <form method="dialog" id="form" novalidate>
     <h2 id="dlgTitle"></h2>
-    <label>Column name
-      <input type="text" id="f_column_name" autocomplete="off">
-    </label>
     <label id="placeWrap">Store in
       <select id="f_placement">
         <option value="both">Both databases (replicated)</option>
@@ -222,10 +225,7 @@
         <option value="nosql">NoSQL only</option>
       </select>
     </label>
-    <label>Description <textarea id="f_description"></textarea></label>
-    <label>Data type <input type="text" id="f_data_type" autocomplete="off"></label>
-    <label>Example value <input type="text" id="f_example_value" autocomplete="off"></label>
-    <label>Business meaning <textarea id="f_business_meaning"></textarea></label>
+    <div id="recordFields"></div>
     <label id="viaWrap">Write to first
       <select id="f_via"></select>
       <span class="hint">The other database receives the change through the replication queue.</span>
@@ -246,7 +246,8 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const NAME = { sql: "SQL", nosql: "NoSQL" };
 
-let state = { scope: "all", q: "", placement: "", status: null, token: null };
+let state = { scope: "all", q: "", placement: "", page: 1, status: null, token: null };
+let fieldMetadata = [];
 let editing = null; // { key, copies, winner } while the dialog edits an existing record
 
 async function api(path, opts = {}) {
@@ -284,30 +285,42 @@ function chips(r) {
 }
 
 async function runSearch() {
-  const p = new URLSearchParams({ scope: state.scope, q: state.q, placement: state.placement });
+  const p = new URLSearchParams({
+    scope: state.scope, q: state.q, placement: state.placement, page: state.page, per_page: 50,
+  });
   try {
     const data = await api("/api/search?" + p);
     const rows = data.results;
     const where = { all: "across both databases", sql: "in the SQL database", nosql: "in the NoSQL database" }[state.scope];
-    $("#summary").textContent = `${rows.length} record${rows.length === 1 ? "" : "s"} ${where}` + (state.q ? ` matching “${state.q}”` : "");
+    $("#summary").textContent = `${data.total.toLocaleString()} transaction${data.total === 1 ? "" : "s"} ${where}`
+      + (state.q ? ` matching “${state.q}”` : "");
     $("#banner").innerHTML = data.unavailable.length
       ? `<div class="banner">${data.unavailable.map((n) => NAME[n]).join(" and ")} is offline, so results only come from the other database.</div>` : "";
     $("#rows").innerHTML = rows.length ? rows.map((r) => `
       <tr>
-        <td class="key"><div class="k">${highlight(r.column_name, state.q)}</div><div class="type">${highlight(r.data_type, state.q)}</div></td>
-        <td class="desc">${highlight(r.description, state.q)}<small>${highlight(r.business_meaning, state.q)}</small></td>
-        <td class="ex">${highlight(r.example_value, state.q)}</td>
+        <td class="key"><div class="k">${highlight(r.Transaction_ID, state.q)}</div><div class="type">${esc(r.record_id)}</div></td>
+        <td>${highlight(r.Order_Date, state.q)}</td>
+        <td>${highlight(r.Customer_Name, state.q)}</td>
+        <td>${highlight(r.Product_Name, state.q)}</td>
+        <td>${highlight(r.Product_Category, state.q)}</td>
+        <td>${highlight(r.Quantity, state.q)}</td>
+        <td>${highlight(r.Sales_Amount, state.q)}</td>
+        <td>${highlight(r.Profit, state.q)}</td>
         <td class="where">${chips(r)}</td>
         <td class="act">
-          <button class="btn small" data-edit="${esc(r.column_name)}" type="button">Edit</button>
-          <button class="btn small danger" data-del="${esc(r.column_name)}" type="button">Delete</button>
+          <button class="btn small" data-edit="${esc(r.record_id)}" type="button">Edit</button>
+          <button class="btn small danger" data-del="${esc(r.record_id)}" data-label="${esc(r.Transaction_ID)}" type="button">Delete</button>
         </td>
       </tr>`).join("")
-      : `<tr><td colspan="5" class="empty">No records match. Try a shorter search or another database.</td></tr>`;
+      : `<tr><td colspan="10" class="empty">No transactions match. Try a shorter search or another database.</td></tr>`;
+    $("#pageState").textContent = data.pages ? `Page ${data.page} of ${data.pages}` : "No results";
+    $("#previousPage").disabled = data.page <= 1;
+    $("#nextPage").disabled = data.page >= data.pages;
   } catch (e) {
-    $("#rows").innerHTML = `<tr><td colspan="5" class="empty">${esc(e.message)}</td></tr>`;
+    $("#rows").innerHTML = `<tr><td colspan="10" class="empty">${esc(e.message)}</td></tr>`;
     $("#summary").textContent = "";
     $("#banner").innerHTML = "";
+    $("#pageState").textContent = "";
   }
 }
 
@@ -358,12 +371,15 @@ async function refresh(forceSearch = false) {
     const token = [s.last_seq, s.pending, s.mode, s.nodes.sql.online, s.nodes.nosql.online].join("|");
     renderStatus(s);
     renderLog(log);
-    if (forceSearch || token !== state.token) { state.token = token; runSearch(); }
+    if (forceSearch || token !== state.token) {
+      state.token = token;
+      runSearch();
+    }
   } catch (e) { /* server unreachable: keep the last view */ }
 }
 
 /* ---------- dialog ---------- */
-function fillVia(select, copies, preferred) {
+function fillVia(select, preferred) {
   const s = state.status;
   select.innerHTML = ["sql", "nosql"].map((n) =>
     `<option value="${n}"${s.nodes[n].online ? "" : " disabled"}>${NAME[n]}${s.nodes[n].online ? "" : " (offline)"}</option>`).join("");
@@ -376,30 +392,39 @@ function updateViaVisibility() {
   $("#viaWrap").hidden = !(state.status.mode === "async" && placement === "both");
 }
 
+function renderRecordFields(record = {}) {
+  $("#recordFields").innerHTML = fieldMetadata.map((field) => `
+    <label>${esc(field.name)}
+      <span class="hint">${esc(field.data_type)} · ${esc(field.business_meaning)}</span>
+      <input type="text" data-field="${esc(field.name)}" value="${esc(record[field.name] || "")}" autocomplete="off">
+    </label>`).join("");
+}
+
 async function openForm(key) {
+  if (!state.status) { toast("Database status is still loading.", true); return; }
   $("#formErr").textContent = "";
   $("#form").reset();
   editing = null;
   const create = key === null;
-  $("#dlgTitle").textContent = create ? "Add record" : "Edit record";
-  $("#save").textContent = create ? "Add record" : "Save changes";
-  $("#f_column_name").disabled = !create;
+  $("#dlgTitle").textContent = create ? "Add transaction" : "Edit transaction";
+  $("#save").textContent = create ? "Add transaction" : "Save changes";
   $("#placeWrap").hidden = !create;
   $("#copies").textContent = "";
+  let base = {};
   if (!create) {
     try {
       const rec = await api("/api/records/" + encodeURIComponent(key));
-      const base = rec.copies[rec.winner];
+      base = rec.copies[rec.winner];
       editing = { key, copies: rec.copies, winner: rec.winner, placement: rec.placement };
-      ["column_name", "description", "data_type", "example_value", "business_meaning"].forEach((f) => ($("#f_" + f).value = base[f]));
       $("#copies").textContent = Object.entries(rec.copies).map(([n, c]) => `${NAME[n]} copy: version ${c.version}`).join(" · ")
         + (rec.unavailable.length ? ` · ${rec.unavailable.map((n) => NAME[n]).join(", ")} is offline` : "");
     } catch (e) { toast(e.message, true); return; }
   }
-  fillVia($("#f_via"), editing && editing.copies, editing && state.status.mode === "async" ? editing.winner : null);
+  renderRecordFields(base);
+  fillVia($("#f_via"), editing && state.status.mode === "async" ? editing.winner : null);
   updateViaVisibility();
   $("#dlg").showModal();
-  (create ? $("#f_column_name") : $("#f_description")).focus();
+  $('#recordFields [data-field="Transaction_ID"]').focus();
 }
 
 function savedMessage(placement, via) {
@@ -414,12 +439,8 @@ async function submitForm(ev) {
   ev.preventDefault();
   const err = $("#formErr");
   err.textContent = "";
-  const body = {
-    description: $("#f_description").value,
-    data_type: $("#f_data_type").value,
-    example_value: $("#f_example_value").value,
-    business_meaning: $("#f_business_meaning").value,
-  };
+  const body = Object.fromEntries([...document.querySelectorAll("#recordFields [data-field]")]
+    .map((input) => [input.dataset.field, input.value]));
   const useVia = !$("#viaWrap").hidden;
   const via = $("#f_via").value;
   if (useVia) body.via = via;
@@ -433,7 +454,6 @@ async function submitForm(ev) {
       await api("/api/records/" + encodeURIComponent(editing.key), { method: "PUT", body });
     } else {
       placement = $("#f_placement").value;
-      body.column_name = $("#f_column_name").value;
       body.placement = placement;
       await api("/api/records", { method: "POST", body });
     }
@@ -443,8 +463,8 @@ async function submitForm(ev) {
   } catch (e) { err.textContent = e.message; }
 }
 
-async function deleteRecord(key) {
-  if (!confirm(`Delete “${key}”? This removes it from every database that stores it.`)) return;
+async function deleteRecord(key, transactionId) {
+  if (!confirm(`Delete transaction “${transactionId}” (source row ${key}) from its database copy or copies?`)) return;
   try {
     const rec = await api("/api/records/" + encodeURIComponent(key));
     const via = state.status.mode === "async" && rec.placement === "both" ? rec.winner : "";
@@ -459,11 +479,30 @@ async function deleteRecord(key) {
 
 /* ---------- wiring ---------- */
 let debounce;
-$("#q").addEventListener("input", (e) => { clearTimeout(debounce); debounce = setTimeout(() => { state.q = e.target.value.trim(); runSearch(); }, 220); });
-$("#placement").addEventListener("change", (e) => { state.placement = e.target.value; runSearch(); });
+$("#q").addEventListener("input", (e) => {
+  clearTimeout(debounce);
+  debounce = setTimeout(() => {
+    state.q = e.target.value.trim();
+    state.page = 1;
+    runSearch();
+  }, 220);
+});
+$("#previousPage").addEventListener("click", () => {
+  if (state.page > 1) { state.page--; runSearch(); }
+});
+$("#nextPage").addEventListener("click", () => {
+  state.page++;
+  runSearch();
+});
+$("#placement").addEventListener("change", (e) => {
+  state.placement = e.target.value;
+  state.page = 1;
+  runSearch();
+});
 $("#scope").addEventListener("click", (e) => {
   const b = e.target.closest("[data-scope]"); if (!b) return;
   state.scope = b.dataset.scope;
+  state.page = 1;
   document.querySelectorAll("[data-scope]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   runSearch();
 });
@@ -481,7 +520,8 @@ $("#nodes").addEventListener("click", async (e) => {
 });
 $("#rows").addEventListener("click", (e) => {
   const ed = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]");
-  if (ed) openForm(ed.dataset.edit); else if (del) deleteRecord(del.dataset.del);
+  if (ed) openForm(ed.dataset.edit);
+  else if (del) deleteRecord(del.dataset.del, del.dataset.label);
 });
 $("#add").addEventListener("click", () => openForm(null));
 $("#cancel").addEventListener("click", () => $("#dlg").close());
@@ -516,14 +556,15 @@ $("#repair").addEventListener("click", async () => {
   } catch (e) { showReport(esc(e.message)); }
 });
 $("#reset").addEventListener("click", async () => {
-  if (!confirm("Delete all changes and reload both databases from the CSV file?")) return;
+  if (!confirm("Delete all transaction changes and reload both databases from the transaction CSV?")) return;
   await api("/api/reset", { method: "POST" });
   $("#report").hidden = true;
-  toast("Both databases were reloaded from the CSV.");
+  toast("Both databases were reloaded from the transaction CSV.");
   refresh(true);
 });
 
-refresh(true);
+api("/api/fields").then((fields) => { fieldMetadata = fields; refresh(true); })
+  .catch((e) => toast(e.message, true));
 setInterval(refresh, 2500);
 </script>
 </body>

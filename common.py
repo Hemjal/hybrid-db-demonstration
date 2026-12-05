@@ -1,20 +1,25 @@
 """Shared constants, helpers and exceptions used by both databases."""
 from datetime import datetime, timezone
+import re
 
-# Record layout: one record per row of sales_data_dictionary.csv.
-# column_name is the primary key. The rest are editable attributes.
-FIELDS = ["column_name", "description", "data_type", "example_value", "business_meaning"]
-EDITABLE = FIELDS[1:]
+RECORD_KEY = "record_id"
+FIELDS = [RECORD_KEY]
+EDITABLE = []
 PLACEMENTS = ("sql", "nosql", "both")
 NODES = ("sql", "nosql")
 
-CSV_HEADERS = {
-    "Column_Name": "column_name",
-    "Description": "description",
-    "Data_Type": "data_type",
-    "Example_Value": "example_value",
-    "Business_Meaning": "business_meaning",
-}
+
+def configure_fields(fields):
+    """Set the CSV-backed fields used by both database implementations."""
+    normalized = list(fields)
+    if not normalized or "Transaction_ID" not in normalized:
+        raise ValueError("The transaction CSV must include Transaction_ID.")
+    if len(set(normalized)) != len(normalized) or RECORD_KEY in normalized:
+        raise ValueError("Transaction CSV field names must be unique.")
+    if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", field) for field in normalized):
+        raise ValueError("Transaction CSV contains an invalid field name.")
+    EDITABLE[:] = normalized
+    FIELDS[:] = [RECORD_KEY, *normalized]
 
 
 class DbError(Exception):
@@ -46,7 +51,7 @@ def now_iso() -> str:
 def clean_fields(data: dict) -> dict:
     """Keep only known text fields from user input and trim whitespace."""
     out = {}
-    for f in FIELDS:
+    for f in EDITABLE:
         if f in data and data[f] is not None:
             out[f] = str(data[f]).strip()
     return out

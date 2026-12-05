@@ -8,7 +8,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025742+00:00"
+   "updated_at": "2026-12-05T14:21:08.917519+00:00"
   }
  },
  "Customer_ID": {
@@ -20,7 +20,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025776+00:00"
+   "updated_at": "2026-12-05T14:21:08.917564+00:00"
   }
  },
  "Customer_Name": {
@@ -32,7 +32,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025782+00:00"
+   "updated_at": "2026-12-05T14:21:08.917573+00:00"
   }
  },
  "Customer_Gender": {
@@ -44,7 +44,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025795+00:00"
+   "updated_at": "2026-12-05T14:21:08.917592+00:00"
   }
  },
  "Customer_Segment": {
@@ -56,7 +56,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025801+00:00"
+   "updated_at": "2026-12-05T14:21:08.917601+00:00"
   }
  },
  "Order_Time": {
@@ -68,7 +68,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025812+00:00"
+   "updated_at": "2026-12-05T14:21:08.917618+00:00"
   }
  },
  "Sales_Channel": {
@@ -80,7 +80,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025817+00:00"
+   "updated_at": "2026-12-05T14:21:08.917627+00:00"
   }
  },
  "Store_Name": {
@@ -92,31 +92,31 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025829+00:00"
+   "updated_at": "2026-12-05T14:21:08.917644+00:00"
   }
  },
  "Country": {
   "_id": "Country",
   "description": "Country of sale",
   "data_type": "Text",
-  "example_value": "Finalnf",
+  "example_value": "United States",
   "business_meaning": "Geographic analysis",
   "meta": {
    "placement": "nosql",
-   "version": 2,
-   "updated_at": "2026-11-29T14:03:07.280614+00:00"
+   "version": 1,
+   "updated_at": "2026-12-05T14:21:08.917656+00:00"
   }
  },
  "City": {
   "_id": "City",
-  "description": "City of light",
+  "description": "City of sale",
   "data_type": "Text",
-  "example_value": "Medina",
+  "example_value": "New York",
   "business_meaning": "Geographic analysis",
   "meta": {
    "placement": "both",
-   "version": 2,
-   "updated_at": "2026-11-15T20:59:55.792043+00:00"
+   "version": 1,
+   "updated_at": "2026-12-05T14:21:08.917681+00:00"
   }
  },
  "Product_ID": {
@@ -128,7 +128,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025851+00:00"
+   "updated_at": "2026-12-05T14:21:08.917694+00:00"
   }
  },
  "Product_Category": {
@@ -140,7 +140,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025862+00:00"
+   "updated_at": "2026-12-05T14:21:08.917718+00:00"
   }
  },
  "Product_Subcategory": {
@@ -152,7 +152,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025873+00:00"
+   "updated_at": "2026-12-05T14:21:08.917742+00:00"
   }
  },
  "Unit_Price": {
@@ -164,7 +164,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025885+00:00"
+   "updated_at": "2026-12-05T14:21:08.917761+00:00"
   }
  },
  "Discount_Percentage": {
@@ -176,19 +176,19 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025891+00:00"
+   "updated_at": "2026-12-05T14:21:08.917770+00:00"
   }
  },
  "Cost_Amount": {
   "_id": "Cost_Amount",
   "description": "Recorded transaction cost",
   "data_type": "Decimal",
-  "example_value": "500.000",
-  "business_meaning": "Cost pay",
+  "example_value": "1400.00",
+  "business_meaning": "Cost analysis",
   "meta": {
    "placement": "both",
-   "version": 2,
-   "updated_at": "2026-11-29T14:02:19.984934+00:00"
+   "version": 1,
+   "updated_at": "2026-12-05T14:21:08.917788+00:00"
   }
  },
  "Profit": {
@@ -200,7 +200,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025908+00:00"
+   "updated_at": "2026-12-05T14:21:08.917796+00:00"
   }
  },
  "Order_Status": {
@@ -212,7 +212,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025920+00:00"
+   "updated_at": "2026-12-05T14:21:08.917814+00:00"
   }
  },
  "Shipping_Method": {
@@ -224,7 +224,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025925+00:00"
+   "updated_at": "2026-12-05T14:21:08.917824+00:00"
   }
  },
  "Return_Flag": {
@@ -236,7 +236,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025937+00:00"
+   "updated_at": "2026-12-05T14:21:08.917844+00:00"
   }
  },
  "Return_Reason": {
@@ -248,7 +248,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025942+00:00"
+   "updated_at": "2026-12-05T14:21:08.917857+00:00"
   }
  },
  "Promotion_Code": {
@@ -260,7 +260,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025953+00:00"
+   "updated_at": "2026-12-05T14:21:08.917880+00:00"
   }
  },
  "Customer_Rating": {
@@ -272,7 +272,7 @@
   "meta": {
    "placement": "nosql",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025959+00:00"
+   "updated_at": "2026-12-05T14:21:08.917893+00:00"
   }
  },
  "Order_Year": {
@@ -284,7 +284,7 @@
   "meta": {
    "placement": "both",
    "version": 1,
-   "updated_at": "2026-11-15T20:56:47.025970+00:00"
+   "updated_at": "2026-12-05T14:21:08.917918+00:00"
   }
  }
 }
